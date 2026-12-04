@@ -1,0 +1,152 @@
+blueprint:
+  name: BILRESA Dual Button - Blanko (alle Tasten frei belegbar)
+  description: >
+    Blanko-Vorlage für den IKEA BILRESA Dual Button (Matter over Thread).
+    Jedes Ereignis beider Tasten ist frei mit Aktionen belegbar.
+    Leer gelassene Felder = keine Aktion.
+
+    Unterstützte Ereignisse je Taste (event_types des Geräts):
+    multi_press_1 = einfach drücken,
+    multi_press_2 = doppelt drücken,
+    long_press = lang drücken (feuert beim Erreichen der Haltezeit),
+    long_release = nach langem Drücken loslassen.
+
+    In den Aktionen stehen die Variablen "taste" (1 oder 2) und
+    "ereignis" (z. B. multi_press_2) zur Verfügung.
+
+    Modus "restart": Ein neues Ereignis bricht eine noch laufende Aktion ab.
+    Dadurch kann z. B. eine Dimm-Schleife auf "lang drücken" per
+    "loslassen" beendet werden.
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    geraete:
+      name: Geräte
+      icon: mdi:light-switch
+      input:
+        taste1_entity:
+          name: Taste 1 Entität
+          description: event-Entität der ersten Taste
+          selector:
+            entity:
+              domain: event
+        taste2_entity:
+          name: Taste 2 Entität
+          description: event-Entität der zweiten Taste
+          selector:
+            entity:
+              domain: event
+
+    taste1:
+      name: Taste 1
+      icon: mdi:numeric-1-box-outline
+      input:
+        t1_einfach:
+          name: Taste 1 – einfach
+          description: multi_press_1. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+        t1_doppelt:
+          name: Taste 1 – doppelt
+          description: multi_press_2. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+        t1_lang:
+          name: Taste 1 – lang drücken (Start)
+          description: >
+            long_press – feuert, sobald die Taste als "gehalten" erkannt wird.
+            Geeignet für Dimm-Schleifen (werden durch "loslassen" beendet).
+          default: []
+          selector:
+            action: {}
+        t1_loslassen:
+          name: Taste 1 – nach langem Drücken loslassen
+          description: long_release. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+
+    taste2:
+      name: Taste 2
+      icon: mdi:numeric-2-box-outline
+      input:
+        t2_einfach:
+          name: Taste 2 – einfach
+          description: multi_press_1. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+        t2_doppelt:
+          name: Taste 2 – doppelt
+          description: multi_press_2. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+        t2_lang:
+          name: Taste 2 – lang drücken (Start)
+          description: >
+            long_press – feuert, sobald die Taste als "gehalten" erkannt wird.
+            Geeignet für Dimm-Schleifen (werden durch "loslassen" beendet).
+          default: []
+          selector:
+            action: {}
+        t2_loslassen:
+          name: Taste 2 – nach langem Drücken loslassen
+          description: long_release. Leer lassen = keine Aktion.
+          default: []
+          selector:
+            action: {}
+
+# Event-Entitäten ändern bei jedem Druck ihren State (Zeitstempel);
+# die Art des Drucks steht im Attribut event_type.
+# not_from/not_to verhindern Fehlauslösungen, wenn Matter/HA neu startet.
+triggers:
+  - trigger: state
+    entity_id: !input taste1_entity
+    id: "1"
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+  - trigger: state
+    entity_id: !input taste2_entity
+    id: "2"
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+
+variables:
+  taste: "{{ trigger.id | int }}"
+  ereignis: "{{ trigger.to_state.attributes.event_type | default('') }}"
+
+actions:
+  - choose:
+      # ---------------- Taste 1 ----------------
+      - conditions: "{{ taste == 1 and ereignis == 'multi_press_1' }}"
+        sequence: !input t1_einfach
+      - conditions: "{{ taste == 1 and ereignis == 'multi_press_2' }}"
+        sequence: !input t1_doppelt
+      - conditions: "{{ taste == 1 and ereignis == 'long_press' }}"
+        sequence: !input t1_lang
+      - conditions: "{{ taste == 1 and ereignis == 'long_release' }}"
+        sequence: !input t1_loslassen
+      # ---------------- Taste 2 ----------------
+      - conditions: "{{ taste == 2 and ereignis == 'multi_press_1' }}"
+        sequence: !input t2_einfach
+      - conditions: "{{ taste == 2 and ereignis == 'multi_press_2' }}"
+        sequence: !input t2_doppelt
+      - conditions: "{{ taste == 2 and ereignis == 'long_press' }}"
+        sequence: !input t2_lang
+      - conditions: "{{ taste == 2 and ereignis == 'long_release' }}"
+        sequence: !input t2_loslassen
+
+mode: restart
+max_exceeded: silent
